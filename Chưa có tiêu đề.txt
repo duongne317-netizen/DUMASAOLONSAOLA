@@ -1,0 +1,278 @@
+--[ SCRIPT: MEMAYBEOHUB - 3 TÍNH NĂNG ]--
+-- Aimbot xuyên tường | ESP tên | Noclip
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local CoreGui = game:GetService("CoreGui")
+
+-- ========== MENU ==========
+local gui = Instance.new("ScreenGui")
+gui.Name = "MEMAYBEOHUB"
+gui.Parent = CoreGui
+
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 60, 0, 60)
+openBtn.Position = UDim2.new(1, -70, 0, 15)
+openBtn.Text = "🐝"
+openBtn.TextScaled = true
+openBtn.BackgroundColor3 = Color3.fromRGB(0,150,200)
+openBtn.TextColor3 = Color3.fromRGB(255,255,255)
+openBtn.BorderSizePixel = 3
+openBtn.Parent = gui
+
+local menuFrame = Instance.new("Frame")
+menuFrame.Size = UDim2.new(0, 280, 0, 200)
+menuFrame.Position = UDim2.new(0.5, -140, 0.5, -100)
+menuFrame.BackgroundColor3 = Color3.fromRGB(25,25,35)
+menuFrame.BorderSizePixel = 3
+menuFrame.BorderColor3 = Color3.fromRGB(0,200,255)
+menuFrame.Active = true
+menuFrame.Draggable = true
+menuFrame.Visible = false
+menuFrame.Parent = gui
+
+local title = Instance.new("TextLabel", menuFrame)
+title.Size = UDim2.new(1,0,0,40)
+title.Text = "🐝 MEMAYBEOHUB 🐝"
+title.TextColor3 = Color3.fromRGB(255,200,0)
+title.BackgroundColor3 = Color3.fromRGB(30,30,45)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+
+local closeBtn = Instance.new("TextButton", menuFrame)
+closeBtn.Size = UDim2.new(0,35,0,35)
+closeBtn.Position = UDim2.new(1,-45,0,3)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(255,100,100)
+closeBtn.BackgroundColor3 = Color3.fromRGB(50,50,65)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 18
+closeBtn.MouseButton1Click:Connect(function()
+    menuFrame.Visible = false
+end)
+
+openBtn.MouseButton1Click:Connect(function()
+    menuFrame.Visible = not menuFrame.Visible
+end)
+
+-- ========== 1. AIMBOT GHIM ĐẦU XUYÊN TƯỜNG ==========
+local aimbotEnabled = true
+
+local function getBestTarget()
+    local closest = nil
+    local bestDist = math.huge
+    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local head = player.Character:FindFirstChild("Head")
+            if head then
+                local screenPos, onScreen = Camera:WorldToScreenPoint(head.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                    if dist < bestDist then
+                        bestDist = dist
+                        closest = player
+                    end
+                else
+                    local distToCenter = (head.Position - Camera.CFrame.Position).Magnitude
+                    if distToCenter < bestDist then
+                        bestDist = distToCenter
+                        closest = player
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function aimAtHead(target)
+    if not target or not target.Character then return end
+    local head = target.Character:FindFirstChild("Head")
+    if not head then return end
+    
+    local headPos = head.Position
+    local cameraPos = Camera.CFrame.Position
+    local direction = (headPos - cameraPos).Unit
+    local newCFrame = CFrame.new(cameraPos, cameraPos + direction)
+    Camera.CFrame = newCFrame
+end
+
+RunService.RenderStepped:Connect(function()
+    if aimbotEnabled then
+        local target = getBestTarget()
+        aimAtHead(target)
+    end
+end)
+
+-- ========== 2. ESP HIỆN TÊN ==========
+local espEnabled = true
+local espData = {}
+
+local function createESP(player)
+    if player == LocalPlayer then return end
+    
+    local function setupESP(char)
+        if not char then return end
+        local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+        if not head then return end
+        
+        local billboard = Instance.new("BillboardGui")
+        billboard.Size = UDim2.new(0, 200, 0, 50)
+        billboard.Adornee = head
+        billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+        billboard.AlwaysOnTop = true
+        
+        local nameLabel = Instance.new("TextLabel", billboard)
+        nameLabel.Size = UDim2.new(1, 0, 1, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+        nameLabel.Text = player.Name
+        nameLabel.Font = Enum.Font.GothamBold
+        nameLabel.TextSize = 18
+        nameLabel.TextStrokeTransparency = 0.3
+        
+        billboard.Parent = head
+        espData[player] = {billboard, nameLabel}
+    end
+    
+    if player.Character then
+        setupESP(player.Character)
+    end
+    
+    player.CharacterAdded:Connect(function(char)
+        task.wait(0.5)
+        setupESP(char)
+    end)
+end
+
+local function toggleESP(state)
+    for _, data in pairs(espData) do
+        if data[1] then
+            data[1].Enabled = state
+        end
+    end
+end
+
+for _, plr in pairs(Players:GetPlayers()) do
+    if plr ~= LocalPlayer then
+        createESP(plr)
+    end
+end
+
+Players.PlayerAdded:Connect(function(plr)
+    if plr ~= LocalPlayer then
+        createESP(plr)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(plr)
+    if espData[plr] then
+        pcall(function() espData[plr][1]:Destroy() end)
+        espData[plr] = nil
+    end
+end)
+
+-- ========== 3. NOCLIP (XUYÊN TƯỜNG) ==========
+local noclipEnabled = false
+local noclipConn = nil
+
+local function setNoclip(state)
+    noclipEnabled = state
+    if state then
+        if noclipConn then noclipConn:Disconnect() end
+        noclipConn = RunService.Stepped:Connect(function()
+            local char = LocalPlayer.Character
+            if char then
+                for _, part in pairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end)
+    else
+        if noclipConn then
+            noclipConn:Disconnect()
+            noclipConn = nil
+            local char = LocalPlayer.Character
+            if char then
+                for _, part in pairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = true
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- ========== NÚT ĐIỀU KHIỂN ==========
+local y = 55
+
+-- Nút Aimbot
+local aimBtn = Instance.new("TextButton", menuFrame)
+aimBtn.Size = UDim2.new(0, 260, 0, 45)
+aimBtn.Position = UDim2.new(0, 10, 0, y)
+aimBtn.Text = "🎯 AIMBOT XUYÊN TƯỜNG: ON"
+aimBtn.BackgroundColor3 = Color3.fromRGB(100, 150, 50)
+aimBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+aimBtn.Font = Enum.Font.GothamBold
+aimBtn.TextSize = 14
+local aimState = true
+aimBtn.MouseButton1Click:Connect(function()
+    aimState = not aimState
+    aimbotEnabled = aimState
+    aimBtn.Text = aimState and "🎯 AIMBOT XUYÊN TƯỜNG: ON" or "🎯 AIMBOT XUYÊN TƯỜNG: OFF"
+    aimBtn.BackgroundColor3 = aimState and Color3.fromRGB(100, 150, 50) or Color3.fromRGB(200, 100, 100)
+end)
+
+-- Nút ESP
+local espBtn = Instance.new("TextButton", menuFrame)
+espBtn.Size = UDim2.new(0, 260, 0, 45)
+espBtn.Position = UDim2.new(0, 10, 0, y + 55)
+espBtn.Text = "👁️ HIỆN TÊN: ON"
+espBtn.BackgroundColor3 = Color3.fromRGB(100, 150, 50)
+espBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+espBtn.Font = Enum.Font.GothamBold
+espBtn.TextSize = 14
+local espState = true
+espBtn.MouseButton1Click:Connect(function()
+    espState = not espState
+    espEnabled = espState
+    espBtn.Text = espState and "👁️ HIỆN TÊN: ON" or "👁️ HIỆN TÊN: OFF"
+    espBtn.BackgroundColor3 = espState and Color3.fromRGB(100, 150, 50) or Color3.fromRGB(100, 50, 150)
+    toggleESP(espState)
+end)
+
+-- Nút Noclip
+local noclipBtn = Instance.new("TextButton", menuFrame)
+noclipBtn.Size = UDim2.new(0, 260, 0, 45)
+noclipBtn.Position = UDim2.new(0, 10, 0, y + 110)
+noclipBtn.Text = "🌀 XUYÊN TƯỜNG: OFF"
+noclipBtn.BackgroundColor3 = Color3.fromRGB(200, 150, 50)
+noclipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipBtn.Font = Enum.Font.GothamBold
+noclipBtn.TextSize = 14
+local noclipState = false
+noclipBtn.MouseButton1Click:Connect(function()
+    noclipState = not noclipState
+    noclipBtn.Text = noclipState and "🌀 XUYÊN TƯỜNG: ON" or "🌀 XUYÊN TƯỜNG: OFF"
+    noclipBtn.BackgroundColor3 = noclipState and Color3.fromRGB(100, 150, 50) or Color3.fromRGB(200, 150, 50)
+    setNoclip(noclipState)
+end)
+
+-- Reset khi nhân vật mới
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(1)
+    if noclipState then setNoclip(true) end
+end)
+
+print("✅ MEMAYBEOHUB - 3 TÍNH NĂNG ĐÃ CHẠY!")
+print("📌 Nút 🐝 góc phải = Mở menu")
+print("🎯 Aimbot xuyên tường: ON")
+print("👁️ Hiện tên: ON")
+print("🌀 Xuyên tường: OFF (bật trong menu)")
